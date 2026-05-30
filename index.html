@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Trade Log — Codex</title>
+
+<!-- ===== PWA WIRING (this is the magic that makes it installable) ===== -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0e0e0f">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg:#0e0e0f; --bg2:#16161a; --card:rgba(255,255,255,.04);
+    --line:rgba(255,255,255,.09); --ink:#f4f1ea; --muted:#8c8a86;
+    --gold:#c5a23e; --emerald:#3ea577; --rose:#d06a6a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{
+    font-family:'Manrope',sans-serif; background:var(--bg); color:var(--ink);
+    min-height:100vh; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    overflow-x:hidden; position:relative;
+  }
+  /* ambient orbs */
+  body::before,body::after{content:'';position:fixed;border-radius:50%;filter:blur(90px);opacity:.22;z-index:0;pointer-events:none}
+  body::before{width:340px;height:340px;background:var(--gold);top:-120px;right:-100px}
+  body::after{width:300px;height:300px;background:var(--emerald);bottom:-120px;left:-110px}
+  .wrap{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:28px 20px 60px}
+
+  header{margin-bottom:26px}
+  .kicker{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);margin-bottom:8px}
+  h1{font-family:'Fraunces',serif;font-weight:600;font-size:34px;line-height:1.05;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:14px;margin-top:8px}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;backdrop-filter:blur(14px);margin-bottom:16px}
+  .card h2{font-family:'Fraunces',serif;font-weight:600;font-size:19px;margin-bottom:16px}
+
+  label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px;letter-spacing:.02em}
+  input,select,textarea{
+    width:100%;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:11px;
+    color:var(--ink);padding:12px 13px;font-family:'Manrope',sans-serif;font-size:15px;margin-bottom:14px;
+  }
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)}
+  .num{font-family:'JetBrains Mono',monospace}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  button.add{
+    width:100%;background:var(--gold);color:#1a1408;border:none;border-radius:12px;
+    padding:14px;font-family:'Manrope';font-weight:700;font-size:15px;letter-spacing:.02em;cursor:pointer;
+    transition:transform .12s,filter .12s;
+  }
+  button.add:active{transform:scale(.985);filter:brightness(1.06)}
+
+  .entry{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:11px;background:rgba(0,0,0,.18)}
+  .entry .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .entry .tk{font-family:'Fraunces',serif;font-weight:600;font-size:18px}
+  .entry .pl{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:15px}
+  .pos{color:var(--emerald)} .neg{color:var(--rose)}
+  .entry .meta{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);margin-top:6px;display:flex;gap:14px;flex-wrap:wrap}
+  .entry .note{font-size:13px;color:#cfccc4;margin-top:9px;line-height:1.45}
+  .del{background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;margin-top:9px;letter-spacing:.04em;text-transform:uppercase;font-family:'JetBrains Mono',monospace}
+  .del:active{color:var(--rose)}
+  .empty{color:var(--muted);font-size:14px;text-align:center;padding:18px 0;font-style:italic}
+
+  .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 10px;text-align:center}
+  .stat .v{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:18px}
+  .stat .l{font-size:10px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase;margin-top:5px}
+  footer{text-align:center;color:var(--muted);font-size:11px;margin-top:24px;font-family:'JetBrains Mono',monospace;letter-spacing:.1em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Swing Trader's Codex</div>
+    <h1>Trade Log</h1>
+    <div class="sub">A quick journal for closed positions. Saved on this device.</div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="v" id="sCount">0</div><div class="l">Trades</div></div>
+    <div class="stat"><div class="v" id="sWin">—</div><div class="l">Win&nbsp;%</div></div>
+    <div class="stat"><div class="v num" id="sPL">0%</div><div class="l">Avg&nbsp;P/L</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Log a trade</h2>
+    <label>Ticker</label>
+    <input id="ticker" placeholder="e.g. BHARATFORG" autocomplete="off">
+    <div class="row">
+      <div><label>P/L %</label><input id="pl" class="num" type="number" step="0.1" placeholder="8.5"></div>
+      <div><label>Days held</label><input id="days" class="num" type="number" placeholder="17"></div>
+    </div>
+    <label>Note (setup, what worked / didn't)</label>
+    <textarea id="note" rows="2" placeholder="Bounced off 50 EMA, hit T1, trailed stop..."></textarea>
+    <button class="add" onclick="addTrade()">Add to Log</button>
+  </div>
+
+  <div id="list"></div>
+
+  <footer>STORED LOCALLY · v1</footer>
+</div>
+
+<script>
+  // ---- register the service worker (lets the app work offline / be installable) ----
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  }
+
+  const KEY = 'codex_trade_log_v1';
+  let trades = JSON.parse(localStorage.getItem(KEY) || '[]');
+
+  function save(){ localStorage.setItem(KEY, JSON.stringify(trades)); }
+
+  function addTrade(){
+    const t = document.getElementById('ticker').value.trim().toUpperCase();
+    const pl = parseFloat(document.getElementById('pl').value);
+    const days = document.getElementById('days').value.trim();
+    const note = document.getElementById('note').value.trim();
+    if(!t || isNaN(pl)){ alert('Ticker and P/L % are required.'); return; }
+    trades.unshift({ t, pl, days, note, date: new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'short'}) });
+    save(); render();
+    document.getElementById('ticker').value='';
+    document.getElementById('pl').value='';
+    document.getElementById('days').value='';
+    document.getElementById('note').value='';
+  }
+
+  function del(i){ trades.splice(i,1); save(); render(); }
+
+  function render(){
+    const list = document.getElementById('list');
+    // stats
+    document.getElementById('sCount').textContent = trades.length;
+    if(trades.length){
+      const wins = trades.filter(x=>x.pl>0).length;
+      const avg = trades.reduce((a,x)=>a+x.pl,0)/trades.length;
+      document.getElementById('sWin').textContent = Math.round(wins/trades.length*100)+'%';
+      const plEl = document.getElementById('sPL');
+      plEl.textContent = (avg>=0?'+':'')+avg.toFixed(1)+'%';
+      plEl.className = 'v num ' + (avg>=0?'pos':'neg');
+    } else {
+      document.getElementById('sWin').textContent='—';
+      document.getElementById('sPL').textContent='0%';
+      document.getElementById('sPL').className='v num';
+    }
+    // list
+    if(!trades.length){ list.innerHTML = '<div class="card"><div class="empty">No trades logged yet.</div></div>'; return; }
+    list.innerHTML = trades.map((x,i)=>`
+      <div class="entry">
+        <div class="top">
+          <span class="tk">${x.t}</span>
+          <span class="pl ${x.pl>=0?'pos':'neg'}">${x.pl>=0?'+':''}${x.pl}%</span>
+        </div>
+        <div class="meta"><span>${x.date}</span>${x.days?`<span>${x.days} days held</span>`:''}</div>
+        ${x.note?`<div class="note">${x.note.replace(/</g,'&lt;')}</div>`:''}
+        <button class="del" onclick="del(${i})">Delete</button>
+      </div>`).join('');
+  }
+  render();
+</script>
+</body>
+</html>
